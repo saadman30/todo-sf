@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Todo</title>
+    <style>
+      body { font: 16px/1.4 system-ui, sans-serif; max-width: 32rem; margin: 2rem auto; padding: 0 1rem; background: #fff; color: #111; }
+      form { display: flex; gap: 0.5rem; }
+      form input { flex: 1; }
+      li { display: flex; gap: 0.5rem; align-items: center; }
+      .done { text-decoration: line-through; color: #666; }
+    </style>
+  </head>
+  <body>
+    <h1>Todo</h1>
+    <form id="add">
+      <input id="text" placeholder="What needs doing?" required />
+      <button>Add</button>
+    </form>
+    <ul id="list"></ul>
+    <script>
+      const list = document.getElementById("list");
+      const form = document.getElementById("add");
+      const text = document.getElementById("text");
+
+      async function load() {
+        const todos = await fetch("/api/todos").then((r) => r.json());
+        list.innerHTML = todos
+          .map(
+            (t) =>
+              `<li>
+                <input type="checkbox" data-id="${t.id}" ${t.done ? "checked" : ""} />
+                <span class="${t.done ? "done" : ""}">${escapeHtml(t.text)}</span>
+                <button data-del="${t.id}">Delete</button>
+              </li>`
+          )
+          .join("");
+      }
+
+      function escapeHtml(s) {
+        return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+      }
+
+      form.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        await fetch("/api/todos", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text: text.value }),
+        });
+        text.value = "";
+        load();
+      });
+
+      list.addEventListener("click", async (e) => {
+        if (e.target.matches("[data-del]")) {
+          await fetch("/api/todos/" + e.target.dataset.del, { method: "DELETE" });
+          load();
+        }
+      });
+
+      list.addEventListener("change", async (e) => {
+        if (e.target.matches("input[type=checkbox]")) {
+          await fetch("/api/todos/" + e.target.dataset.id, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ done: e.target.checked }),
+          });
+          load();
+        }
+      });
+
+      load();
+    </script>
+  </body>
+</html>
